@@ -1,44 +1,60 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import L, {
+    type LatLng,
+    type LatLngTuple,
+    type Layer,
+    type LeafletMouseEvent,
+    type PathOptions,
+} from 'leaflet';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import {
-    MapContainer,
-    TileLayer,
     GeoJSON,
+    MapContainer,
     Marker,
     Polyline,
+    Popup,
+    TileLayer,
     useMapEvents,
 } from 'react-leaflet';
-import type {
-    LatLngTuple,
-    Layer,
-    LeafletMouseEvent,
-    PathOptions,
-} from 'leaflet';
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
-import type { MapLayer, RouteAlgorithm } from '../types/route';
+import mapaRaw from '../../../../backend/src/main/resources/cu_mapa.geojson?raw';
+import { useRutaStore, type Coordenadas } from '../store/useRutaStore';
+import type { MapLayer } from '../types/route';
+
+L.Icon.Default.mergeOptions({
+    iconRetinaUrl: markerIcon2x,
+    iconUrl: markerIcon,
+    shadowUrl: markerShadow,
+});
+
+export interface MapFeatureProperties {
+    id: string;
+    nombre?: string | number;
+    tipo: string;
+    siglas?: string;
+}
+
+export interface MapaLeafletProps {
+    activeLayer?: MapLayer;
+    casetasCerradas?: string[];
+    vialidadesCerradas?: string[];
+    geoJsonData?: FeatureCollection<Geometry, MapFeatureProperties> | null;
+}
+
+interface SelectorPuntosProps {
+    origen: Coordenadas | null;
+    setOrigen: (coords: Coordenadas | null) => void;
+    destino: Coordenadas | null;
+    setDestino: (coords: Coordenadas | null) => void;
+}
 
 // Coordenadas centrales de Ciudad Universitaria BUAP [lat, lng]
 const CENTRO_CU: LatLngTuple = [19.0052, -98.2041];
 
-export interface MapFeatureProperties {
-    id: string;
-    nombre: string;
-    tipo: string;
-}
-
-export interface MapaLeafletProps {
-    casetasCerradas?: string[];
-    vialidadesCerradas?: string[];
-    geoJsonData?: FeatureCollection<Geometry, MapFeatureProperties> | null;
-    activeLayer?: MapLayer;
-    activeAlgorithm?: RouteAlgorithm;
-}
-
-interface SelectorPuntosProps {
-    origen: LatLngTuple | null;
-    setOrigen: Dispatch<SetStateAction<LatLngTuple | null>>;
-    destino: LatLngTuple | null;
-    setDestino: Dispatch<SetStateAction<LatLngTuple | null>>;
-}
+const DEFAULT_GEOJSON_DATA = JSON.parse(
+    mapaRaw,
+) as FeatureCollection<Geometry, MapFeatureProperties>;
 
 // Subcomponente para capturar clics en el mapa (Origen / Destino)
 function SelectorPuntos({
@@ -49,7 +65,7 @@ function SelectorPuntos({
 }: SelectorPuntosProps) {
     useMapEvents({
         click(e: LeafletMouseEvent) {
-            const punto: LatLngTuple = [e.latlng.lat, e.latlng.lng];
+            const punto: Coordenadas = [e.latlng.lat, e.latlng.lng];
             if (!origen) {
                 setOrigen(punto);
             } else if (!destino) {
@@ -64,27 +80,42 @@ function SelectorPuntos({
     return null;
 }
 
-export default function MapaLeaflet({
-    casetasCerradas = [],
-    vialidadesCerradas = [],
-    geoJsonData = null,
+export default function LeafletMap({
     activeLayer = 'ambas',
-    
+    casetasCerradas,
+    vialidadesCerradas,
+    geoJsonData = null,
 }: MapaLeafletProps) {
-    const [origen, setOrigen] = useState<LatLngTuple | null>(null);
-    const [destino, setDestino] = useState<LatLngTuple | null>(null);
-    const [rutaCalculada] = useState<LatLngTuple[]>([]);
+    const origen = useRutaStore((state) => state.origen);
+    const destino = useRutaStore((state) => state.destino);
+    const rutaCalculada = useRutaStore((state) => state.rutaCalculada);
+    const storeCasetasCerradas = useRutaStore((state) => state.casetasCerradas);
+    const storeVialidadesCerradas = useRutaStore((state) => state.vialidadesCerradas);
+    const setOrigen = useRutaStore((state) => state.setOrigen);
+    const setDestino = useRutaStore((state) => state.setDestino);
+
+    const casetasActivasCerradas = casetasCerradas ?? storeCasetasCerradas;
+    const vialidadesActivasCerradas = vialidadesCerradas ?? storeVialidadesCerradas;
+
+    const filtrarCapa = (
+        feature: Feature<Geometry, MapFeatureProperties>,
+    ): boolean => {
+        if (activeLayer === 'ninguna') return false;
+        if (activeLayer === 'ambas') return true;
+        const tipo = feature.properties?.tipo;
+        return tipo === activeLayer || tipo === 'caseta' || tipo === 'poi';
+    };
 
     // Estilo dinámico según el tipo de línea (ciclovía vs peatonal) y si está cerrada
     const estiloVialidad = (
-        feature?: Feature<Geometry, MapFeatureProperties>
+        feature?: Feature<Geometry, MapFeatureProperties>,
     ): PathOptions => {
         if (!feature?.properties) {
             return { color: '#22aa44', weight: 2.5 };
         }
 
         const { id, tipo } = feature.properties;
-        const estaCerrada = vialidadesCerradas.includes(id);
+        const estaCerrada = vialidadesActivasCerradas.includes(id);
 
         if (estaCerrada) {
             return { color: '#dc2626', weight: 4, dashArray: '6, 6' }; // Rojo punteado si está cerrada
@@ -95,27 +126,53 @@ export default function MapaLeaflet({
         return { color: '#22aa44', weight: 2.5 }; // Verde para andadores peatonales
     };
 
+    const pointToLayer = (
+        feature: Feature<Geometry, MapFeatureProperties>,
+        latlng: LatLng,
+    ): Layer => {
+        const { id, tipo } = feature.properties ?? { id: '', tipo: '' };
+
+        if (tipo === 'caseta') {
+            const cerrada = casetasActivasCerradas.includes(id);
+            return L.circleMarker(latlng, {
+                radius: 7,
+                fillColor: cerrada ? '#dc2626' : '#ff8800',
+                color: '#ffffff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.9,
+            });
+        }
+
+        return L.circleMarker(latlng, {
+            radius: 5,
+            fillColor: '#122e48',
+            color: '#ffffff',
+            weight: 1.5,
+            opacity: 1,
+            fillOpacity: 0.85,
+        });
+    };
+
     // Configurar popups y estado al renderizar cada elemento del GeoJSON
     const onEachFeature = (
         feature: Feature<Geometry, MapFeatureProperties>,
-        layer: Layer
+        layer: Layer,
     ): void => {
         if (!feature.properties) return;
 
         const { id, nombre, tipo } = feature.properties;
+        const titulo =
+            nombre !== undefined && nombre !== '' && nombre !== 0
+                ? String(nombre)
+                : id;
         const cerrada =
-            casetasCerradas.includes(id) || vialidadesCerradas.includes(id);
-        layer.bindPopup(
-            `<strong>${nombre}</strong><br/>Tipo: ${tipo}<br/>Estado: ${cerrada ? 'Cerrada' : 'Disponible'}`
-        );
-    };
+            casetasActivasCerradas.includes(id) ||
+            vialidadesActivasCerradas.includes(id);
 
-    const filtrarCapa = (
-        feature: Feature<Geometry, MapFeatureProperties>
-    ): boolean => {
-        if (activeLayer === 'ninguna') return false;
-        if (activeLayer === 'ambas') return true;
-        return feature.properties?.tipo === activeLayer;
+        layer.bindPopup(
+            `<strong>${titulo}</strong><br/>Tipo: ${tipo}<br/>Estado: ${cerrada ? 'Cerrada' : 'Disponible'}`,
+        );
     };
 
     return (
@@ -133,15 +190,14 @@ export default function MapaLeaflet({
                 />
 
                 {/* Capa con tus ciclovías, andadores, casetas y POIs */}
-                {geoJsonData && (
-                    <GeoJSON
-                        key={`${casetasCerradas.join()}-${vialidadesCerradas.join()}-${activeLayer}`}
-                        data={geoJsonData}
-                        filter={filtrarCapa}
-                        style={estiloVialidad}
-                        onEachFeature={onEachFeature}
-                    />
-                )}
+                <GeoJSON
+                    key={`${casetasActivasCerradas.join()}-${vialidadesActivasCerradas.join()}-${activeLayer}`}
+                    data={geoJsonData ?? DEFAULT_GEOJSON_DATA}
+                    filter={filtrarCapa}
+                    style={estiloVialidad}
+                    pointToLayer={pointToLayer}
+                    onEachFeature={onEachFeature}
+                />
 
                 {/* Captura de clics del usuario */}
                 <SelectorPuntos
@@ -152,8 +208,16 @@ export default function MapaLeaflet({
                 />
 
                 {/* Marcadores de origen y destino */}
-                {origen && <Marker position={origen} />}
-                {destino && <Marker position={destino} />}
+                {origen && (
+                    <Marker position={origen}>
+                        <Popup>Origen</Popup>
+                    </Marker>
+                )}
+                {destino && (
+                    <Marker position={destino}>
+                        <Popup>Destino</Popup>
+                    </Marker>
+                )}
 
                 {/* Dibujo de la ruta óptima devuelta por Dijkstra / A* */}
                 {rutaCalculada.length > 0 && (
@@ -163,7 +227,6 @@ export default function MapaLeaflet({
                     />
                 )}
             </MapContainer>
-
         </div>
     );
 }
