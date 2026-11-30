@@ -1,9 +1,19 @@
+import { useState } from 'react'
 import { Layers, Route, Search, Settings } from 'lucide-react'
+import { CASETAS } from '../data/casetas'
 import type { MapLayer } from '../types/route'
 import MapaLeaflet from './LeafletMap'
+import { LayersModal } from './LayersModal'
+import { SettingsModal } from './SettingsModal'
 
 interface RoutePlannerSectionProps {
   activeLayer: MapLayer
+  peatonalActiva: boolean
+  ciclovaActiva: boolean
+  onTogglePeatonal: () => void
+  onToggleCiclovia: () => void
+  casetasCerradas: string[]
+  onToggleCaseta: (id: string) => void
 }
 
 // Pantalla principal (mobile-first), basada en referencia.jpeg y Google Maps:
@@ -12,12 +22,26 @@ interface RoutePlannerSectionProps {
 //  - Escritorio (md+): la tarjeta queda a la izquierda y el botón
 //    "Calcular ruta" va justo debajo de ella, como el panel de Maps.
 // Nada de esto tiene funcionalidad todavía: son solo elementos visuales.
-export function RoutePlannerSection({ activeLayer }: RoutePlannerSectionProps) {
+export function RoutePlannerSection({
+  activeLayer,
+  peatonalActiva,
+  ciclovaActiva,
+  onTogglePeatonal,
+  onToggleCiclovia,
+  casetasCerradas,
+  onToggleCaseta,
+}: RoutePlannerSectionProps) {
+  const [capasAbierto, setCapasAbierto] = useState(false)
+  const [configAbierto, setConfigAbierto] = useState(false)
+
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100">
       {/* Mapa al centro, ocupa todo el fondo */}
       <div className="absolute inset-0 z-0">
-        <MapaLeaflet activeLayer={activeLayer} />
+        <MapaLeaflet
+          activeLayer={activeLayer}
+          casetasCerradas={casetasCerradas}
+        />
       </div>
 
       {/* Columna izquierda (escritorio) / superior (móvil) */}
@@ -58,13 +82,35 @@ export function RoutePlannerSection({ activeLayer }: RoutePlannerSectionProps) {
 
       {/* Botones circulares a la derecha */}
       <div className="pointer-events-none absolute right-3 top-[11.5rem] z-[1000] flex flex-col gap-3 md:right-4 md:top-4">
-        <CircleButton label="Capas">
+        <CircleButton label="Capas" onClick={() => setCapasAbierto(true)}>
           <Layers className="h-6 w-6" />
         </CircleButton>
-        <CircleButton label="Configuración">
+        <CircleButton
+          label="Configuración"
+          onClick={() => setConfigAbierto(true)}
+        >
           <Settings className="h-6 w-6" />
         </CircleButton>
       </div>
+
+      {capasAbierto && (
+        <LayersModal
+          peatonalActiva={peatonalActiva}
+          ciclovaActiva={ciclovaActiva}
+          onTogglePeatonal={onTogglePeatonal}
+          onToggleCiclovia={onToggleCiclovia}
+          onClose={() => setCapasAbierto(false)}
+        />
+      )}
+
+      {configAbierto && (
+        <SettingsModal
+          casetas={CASETAS}
+          casetasCerradas={casetasCerradas}
+          onToggleCaseta={onToggleCaseta}
+          onClose={() => setConfigAbierto(false)}
+        />
+      )}
     </div>
   )
 }
@@ -91,15 +137,18 @@ function SearchBar({ placeholder, label, iconClassName }: SearchBarProps) {
 
 function CircleButton({
   label,
+  onClick,
   children,
 }: {
   label: string
+  onClick: () => void
   children: React.ReactNode
 }) {
   return (
     <button
       type="button"
       aria-label={label}
+      onClick={onClick}
       className="pointer-events-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white text-buap-marino shadow-lg ring-1 ring-black/5 transition active:scale-95"
     >
       {children}

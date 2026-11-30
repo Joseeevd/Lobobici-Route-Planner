@@ -113,6 +113,7 @@ export default function MapaLeaflet({
     const filtrarCapa = (
         feature: Feature<Geometry, MapFeatureProperties>
     ): boolean => {
+        if (activeLayer === 'ninguna') return false;
         if (activeLayer === 'ambas') return true;
         return feature.properties?.tipo === activeLayer;
     };
