@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import PanelLateral from './components/PanelLateral'
 import { RoutePlannerSection } from './components/RoutePlannerSection'
 import type { MapLayer } from './types/route'
 
@@ -26,15 +27,20 @@ export function App() {
     )
 
   return (
-    <RoutePlannerSection
-      activeLayer={activeLayer}
-      peatonalActiva={peatonalActiva}
-      ciclovaActiva={ciclovaActiva}
-      onTogglePeatonal={() => setPeatonalActiva((v) => !v)}
-      onToggleCiclovia={() => setCiclovaActiva((v) => !v)}
-      casetasCerradas={casetasCerradas}
-      onToggleCaseta={toggleCaseta}
-    />
+    <div className="flex h-dvh w-full overflow-hidden">
+      <div className="min-w-0 flex-1">
+        <RoutePlannerSection
+          activeLayer={activeLayer}
+          peatonalActiva={peatonalActiva}
+          ciclovaActiva={ciclovaActiva}
+          onTogglePeatonal={() => setPeatonalActiva((v) => !v)}
+          onToggleCiclovia={() => setCiclovaActiva((v) => !v)}
+          casetasCerradas={casetasCerradas}
+          onToggleCaseta={toggleCaseta}
+        />
+      </div>
+      <PanelLateral />
+    </div>
   )
 }
 
