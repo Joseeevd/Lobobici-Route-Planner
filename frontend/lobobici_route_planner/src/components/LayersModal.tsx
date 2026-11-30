@@ -10,7 +10,7 @@ interface LayersModalProps {
   onClose: () => void
 }
 
-// Pantalla de capas: verde = activo, rojo = inactivo. Pueden estar ambos activos.
+// Pantalla de capas: azul = activo, blanco = inactivo. Pueden estar ambos activos.
 export function LayersModal({
   peatonalActiva,
   ciclovaActiva,
@@ -61,8 +61,8 @@ function LayerTile({ label, active, onClick, icon }: LayerTileProps) {
       <span
         className={`flex aspect-[4/3] w-full items-center justify-center rounded-xl border-2 text-buap-marino transition ${
           active
-            ? 'border-area-salud bg-area-salud/40'
-            : 'border-red-500 bg-red-400/40'
+            ? 'border-buap-azul bg-buap-azul/30'
+            : 'border-buap-marino/25 bg-white'
         }`}
       >
         {icon}
