@@ -20,15 +20,15 @@ public class Grafo {
     private final Map<String, Nodo> nodos = new HashMap<>();
     private final Map<String, List<Arista>> adyacencia = new HashMap<>();
     private final Map<String, List<String>> nodosPorCapa = Map.of(
-        "peatonal", new ArrayList<>(),
-        "ciclovia", new ArrayList<>()
-    );
+            "peatonal", new ArrayList<>(),
+            "ciclovia", new ArrayList<>());
 
     @PostConstruct
     public void inicializarDesdeRecursos() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         try (InputStream is = getClass().getResourceAsStream("/cu_mapa.geojson")) {
-            if (is == null) throw new IllegalStateException("No se encontró /cu_mapa.geojson");
+            if (is == null)
+                throw new IllegalStateException("No se encontró /cu_mapa.geojson");
             cargarDesdeGeoJson(mapper.readTree(is));
         }
     }
@@ -50,8 +50,9 @@ public class Grafo {
                 boolean dobleSentido = props.path("doble_sentido").asBoolean(true);
 
                 double velocidad = "ciclovia".equals(tipo)
-                    ? VELOCIDAD_CICLOVIA_MS
-                    : ("alta".equals(props.path("congestion").asText()) ? VELOCIDAD_CONGESTION_MS : VELOCIDAD_PEATONAL_MS);
+                        ? VELOCIDAD_CICLOVIA_MS
+                        : ("alta".equals(props.path("congestion").asText()) ? VELOCIDAD_CONGESTION_MS
+                                : VELOCIDAD_PEATONAL_MS);
 
                 for (int i = 0; i < coords.size() - 1; i++) {
                     // GeoJSON usa [lng, lat] -> invertimos a (lat, lng)
@@ -84,7 +85,8 @@ public class Grafo {
             double lng = coords.get(0).asDouble();
             double lat = coords.get(1).asDouble();
 
-            if (nodosPorCapa.get("peatonal").isEmpty() || nodosPorCapa.get("ciclovia").isEmpty()) continue;
+            if (nodosPorCapa.get("peatonal").isEmpty() || nodosPorCapa.get("ciclovia").isEmpty())
+                continue;
 
             String nPeaton = nodoMasCercano(lat, lng, "peatonal");
             String nBici = nodoMasCercano(lat, lng, "ciclovia");
@@ -114,9 +116,10 @@ public class Grafo {
     }
 
     private void agregarArista(String u, String v, double dist, double tiempo, String viaId, String casetaId) {
-        if (u.equals(v)) return;
+        if (u.equals(v))
+            return;
         adyacencia.computeIfAbsent(u, k -> new ArrayList<>())
-                  .add(new Arista(v, dist, tiempo, viaId, casetaId));
+                .add(new Arista(v, dist, tiempo, viaId, casetaId));
     }
 
     public String nodoMasCercano(double lat, double lng, String capa) {
@@ -133,6 +136,16 @@ public class Grafo {
         return mejorId;
     }
 
-    public Nodo getNodo(String id) { return nodos.get(id); }
-    public List<Arista> getVecinos(String id) { return adyacencia.getOrDefault(id, List.of()); }
+    public Nodo getNodo(String id) {
+        return nodos.get(id);
+    }
+
+    public List<Arista> getVecinos(String id) {
+        return adyacencia.getOrDefault(id, List.of());
+    }
+
+    public List<String> getNodosPorCapa(String capa) {
+        return Collections.unmodifiableList(nodosPorCapa.getOrDefault(capa, List.of()));
+    }
+
 }

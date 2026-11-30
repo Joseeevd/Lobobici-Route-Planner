@@ -20,8 +20,6 @@ public class RutaController {
         return "OK";
     }
 
-    /*  NOTA -> Se implementa el endpoint hasta que se tenga el algoritmo de A* y Dijkstra funcionando correctamente
-
     @PostMapping("/calcular-ruta")
     public RutaResultado calcularRuta(@RequestBody RutaRequest req) {
         String origenId = grafo.nodoMasCercano(req.origen()[0], req.origen()[1], "peatonal");
@@ -36,5 +34,4 @@ public class RutaController {
         return AStar.calcular(grafo, origenId, destinoId, casetasOff, viasOff);
     }
 
-    */
 }
