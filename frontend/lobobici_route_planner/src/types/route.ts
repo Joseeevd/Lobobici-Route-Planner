@@ -1,4 +1,4 @@
-export type MapLayer = 'peatonal' | 'ciclovia' | 'ambas'
+export type MapLayer = 'peatonal' | 'ciclovia' | 'ambas' | 'ninguna'
 
 export type RouteAlgorithm = 'dijkstra' | 'astar' | null
 
@@ -9,4 +9,9 @@ export interface RouteStats {
   destinationStation: string
   distanceMeters: number | null
   estimatedTime: string
+}
+
+export interface Caseta {
+  id: string
+  nombre: string
 }

@@ -40,10 +40,6 @@ interface SelectorPuntosProps {
     setDestino: Dispatch<SetStateAction<LatLngTuple | null>>;
 }
 
-interface CalcularRutaResponse {
-    ruta: LatLngTuple[];
-}
-
 // Subcomponente para capturar clics en el mapa (Origen / Destino)
 function SelectorPuntos({
     origen,
@@ -73,11 +69,11 @@ export default function MapaLeaflet({
     vialidadesCerradas = [],
     geoJsonData = null,
     activeLayer = 'ambas',
-    activeAlgorithm = 'astar',
+    
 }: MapaLeafletProps) {
     const [origen, setOrigen] = useState<LatLngTuple | null>(null);
     const [destino, setDestino] = useState<LatLngTuple | null>(null);
-    const [rutaCalculada, setRutaCalculada] = useState<LatLngTuple[]>([]);
+    const [rutaCalculada] = useState<LatLngTuple[]>([]);
 
     // Estilo dinámico según el tipo de línea (ciclovía vs peatonal) y si está cerrada
     const estiloVialidad = (
@@ -114,37 +110,22 @@ export default function MapaLeaflet({
         );
     };
 
-    // Llamada al endpoint de FastAPI en /api/calcular-ruta
-    const solicitarRuta = async (): Promise<void> => {
-        if (!origen || !destino) return;
-
-        const respuesta = await fetch('/api/calcular-ruta', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                origen,
-                destino,
-                casetas_cerradas: casetasCerradas,
-                vialidades_cerradas: vialidadesCerradas,
-                algoritmo: activeAlgorithm ?? 'astar',
-            }),
-        });
-
-        const data: CalcularRutaResponse = await respuesta.json();
-        // data.ruta debe ser un arreglo de coordenadas [[lat, lng], [lat, lng], ...]
-        setRutaCalculada(data.ruta);
-    };
-
     const filtrarCapa = (
         feature: Feature<Geometry, MapFeatureProperties>
     ): boolean => {
+        if (activeLayer === 'ninguna') return false;
         if (activeLayer === 'ambas') return true;
         return feature.properties?.tipo === activeLayer;
     };
 
     return (
         <div className="relative h-full w-full">
-            <MapContainer center={CENTRO_CU} zoom={16} className="h-full w-full">
+            <MapContainer
+                center={CENTRO_CU}
+                zoom={16}
+                zoomControl={false}
+                className="h-full w-full"
+            >
                 {/* Capa base gratuita de OpenStreetMap */}
                 <TileLayer
                     attribution="&copy; OpenStreetMap contributors"
@@ -183,13 +164,6 @@ export default function MapaLeaflet({
                 )}
             </MapContainer>
 
-            <button
-                onClick={solicitarRuta}
-                disabled={!origen || !destino}
-                className="absolute bottom-6 left-6 z-[1000] rounded bg-blue-600 px-4 py-2 text-white shadow"
-            >
-                Calcular Ruta
-            </button>
         </div>
     );
 }
