@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PanelLateral from './components/PanelLateral'
 import { RoutePlannerSection } from './components/RoutePlannerSection'
+import { useRutaStore } from './store/useRutaStore'
 import type { MapLayer } from './types/route'
 
 // Pantalla principal mobile-first: el mapa ocupa toda la pantalla y los
@@ -9,8 +10,9 @@ export function App() {
   // Capas: ambas pueden estar activas al mismo tiempo
   const [peatonalActiva, setPeatonalActiva] = useState(true)
   const [ciclovaActiva, setCiclovaActiva] = useState(true)
-  // Casetas inactivas (por id). Por defecto todas están activas.
-  const [casetasCerradas, setCasetasCerradas] = useState<string[]>([])
+  // Casetas inactivas (por id) sincronizadas con el store global
+  const casetasCerradas = useRutaStore((state) => state.casetasCerradas)
+  const toggleCaseta = useRutaStore((state) => state.toggleCaseta)
 
   const activeLayer: MapLayer =
     peatonalActiva && ciclovaActiva
@@ -20,11 +22,6 @@ export function App() {
         : ciclovaActiva
           ? 'ciclovia'
           : 'ninguna'
-
-  const toggleCaseta = (id: string) =>
-    setCasetasCerradas((prev) =>
-      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
-    )
 
   return (
     <div className="flex h-dvh w-full overflow-hidden">
