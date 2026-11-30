@@ -1,4 +1,4 @@
-import { useState, useEffect, type ChangeEvent } from 'react';
+import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { useRutaStore, type Coordenadas } from '../store/useRutaStore';
 
 interface BuscadorProps {
@@ -9,45 +9,62 @@ interface BuscadorProps {
 interface PoiSugerencia {
     id: string;
     nombre: string;
-    siglas?: string;
+    siglas?: string | null;
     coords: Coordenadas;
 }
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
 export default function Buscador({ tipo = 'destino', label = '¿A dónde vas?' }: BuscadorProps) {
     const [query, setQuery] = useState<string>('');
     const [sugerencias, setSugerencias] = useState<PoiSugerencia[]>([]);
     const [abierto, setAbierto] = useState<boolean>(false);
+    const omitirSiguienteBusquedaRef = useRef<boolean>(false);
 
     const setOrigen = useRutaStore((state) => state.setOrigen);
     const setDestino = useRutaStore((state) => state.setDestino);
 
     useEffect(() => {
-        if (query.trim().length < 1) {
+        if (omitirSiguienteBusquedaRef.current) {
+            omitirSiguienteBusquedaRef.current = false;
             return;
         }
 
-        let activo = true;
+        const prefijo = query.trim();
+        if (prefijo.length < 1) {
+            return;
+        }
 
-        // Consulta al Trie en el backend Python
+        const controller = new AbortController();
+
+        // Consulta al Trie en el backend Spring Boot
         const timer = setTimeout(async () => {
             try {
-                const res = await fetch(`/api/buscar-poi?prefijo=${encodeURIComponent(query)}`);
+                const res = await fetch(
+                    `${API_BASE}/api/buscar-poi?prefijo=${encodeURIComponent(prefijo)}`,
+                    { signal: controller.signal },
+                );
                 if (!res.ok) {
                     throw new Error(`Error HTTP ${res.status}`);
                 }
-                const data: PoiSugerencia[] = await res.json();
-                if (activo) {
-                    setSugerencias(data);
-                    setAbierto(true);
+                const contentType = res.headers.get('content-type') ?? '';
+                if (!contentType.includes('application/json')) {
+                    throw new Error('La respuesta del backend no es JSON (verifica que el servidor Spring Boot esté activo en el puerto 8080)');
                 }
+                const data: PoiSugerencia[] = await res.json();
+                setSugerencias(data);
+                setAbierto(data.length > 0);
             } catch (err) {
+                if (err instanceof DOMException && err.name === 'AbortError') {
+                    return;
+                }
                 console.error('Error consultando Trie:', err);
             }
         }, 150); // Pequeño debounce para no saturar peticiones
 
         return () => {
-            activo = false;
             clearTimeout(timer);
+            controller.abort();
         };
     }, [query]);
 
@@ -62,6 +79,7 @@ export default function Buscador({ tipo = 'destino', label = '¿A dónde vas?' }
     };
 
     const seleccionarLugar = (lugar: PoiSugerencia): void => {
+        omitirSiguienteBusquedaRef.current = true;
         setQuery(`${lugar.siglas ? `${lugar.siglas} - ` : ''}${lugar.nombre}`);
         setAbierto(false);
 

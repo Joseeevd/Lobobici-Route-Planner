@@ -38,6 +38,7 @@ interface CalcularRutaResponse {
 }
 
 const ALGORITMOS: readonly AlgoritmoRuta[] = ['astar', 'dijkstra'];
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
 const geoJsonData = JSON.parse(mapaRaw) as GeoJsonFeatureCollection;
 
@@ -75,7 +76,7 @@ export default function PanelLateral() {
     const calcularRuta = async (): Promise<void> => {
         if (!origen || !destino) return;
 
-        const respuesta = await fetch('/api/calcular-ruta', {
+        const respuesta = await fetch(`${API_BASE}/api/calcular-ruta`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
