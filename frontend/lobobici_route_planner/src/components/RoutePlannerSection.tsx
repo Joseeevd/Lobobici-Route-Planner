@@ -11,7 +11,9 @@ import {
   Settings,
   Waypoints,
 } from 'lucide-react'
-import { CASETAS } from '../data/casetas'
+// Las 20 casetas reales del GeoJSON (antes: lista provisional de data/casetas.ts,
+// cuyos ids no coincidían con los del backend).
+import { CASETAS_MAPA } from '../data/mapa'
 import { useBusquedaPoi, type PoiSugerencia } from '../hooks/useBusquedaPoi'
 import { useCalcularRuta } from '../hooks/useCalcularRuta'
 import { useRutaStore, type Coordenadas, type MetricasRuta } from '../store/useRutaStore'
@@ -55,6 +57,9 @@ export function RoutePlannerSection({
   const { calcular, limpiar, cargando, error, puedeCalcular } = useCalcularRuta()
   // Resultado de la última ruta calculada, guardado en el store global.
   const metricas = useRutaStore((s) => s.metricas)
+  // Algoritmo elegido (A* o Dijkstra); se envía al backend al calcular.
+  const algoritmo = useRutaStore((s) => s.algoritmo)
+  const setAlgoritmo = useRutaStore((s) => s.setAlgoritmo)
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100">
@@ -147,9 +152,11 @@ export function RoutePlannerSection({
 
       {configAbierto && (
         <SettingsModal
-          casetas={CASETAS}
+          casetas={CASETAS_MAPA}
           casetasCerradas={casetasCerradas}
           onToggleCaseta={onToggleCaseta}
+          algoritmo={algoritmo}
+          onCambiarAlgoritmo={setAlgoritmo}
           onClose={() => setConfigAbierto(false)}
         />
       )}
