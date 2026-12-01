@@ -4,7 +4,7 @@
 - La interfaz es **mobile-first**: se diseña primero para celular y luego se adapta a pantallas grandes.
 - Referencia visual: la interfaz de Google Maps, con **dos** barras de búsqueda (origen y destino), mapa a pantalla completa, botones flotantes de Capas y Configuración, y un botón grande "Calcular ruta" abajo.
 - Tailwind v4: los tokens de color y tipografía están en `frontend/lobobici_route_planner/src/index.css` (`@theme`). Úsalos (`bg-buap-azul`, `text-buap-marino`, `font-titulo`) en lugar de colores sueltos.
-- Los cambios de diseño solo tocan `frontend/**`. No modificar `api/**` salvo que se pida.
+- Los cambios de diseño solo tocan `frontend/**`. No modificar `backend/**` salvo que se pida.
 
 ---
 
