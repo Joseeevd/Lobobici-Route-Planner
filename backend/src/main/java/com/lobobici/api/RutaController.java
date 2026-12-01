@@ -2,6 +2,8 @@ package com.lobobici.api;
 
 import com.lobobici.algorithms.*;
 import com.lobobici.structures.Grafo;
+import com.lobobici.structures.Poi;
+import com.lobobici.structures.Trie;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -10,9 +12,11 @@ import java.util.*;
 @RequestMapping("/api")
 public class RutaController {
     private final Grafo grafo;
+    private final Trie trie;
 
-    public RutaController(Grafo grafo) {
+    public RutaController(Grafo grafo, Trie trie) {
         this.grafo = grafo;
+        this.trie = trie;
     }
 
     @GetMapping("/health")
@@ -20,7 +24,10 @@ public class RutaController {
         return "OK";
     }
 
-    /*  NOTA -> Se implementa el endpoint hasta que se tenga el algoritmo de A* y Dijkstra funcionando correctamente
+    @GetMapping("/buscar-poi")
+    public List<Poi> buscarPoi(@RequestParam(defaultValue = "") String prefijo) {
+        return trie.buscarPorPrefijo(prefijo, 8);
+    }
 
     @PostMapping("/calcular-ruta")
     public RutaResultado calcularRuta(@RequestBody RutaRequest req) {
@@ -35,6 +42,4 @@ public class RutaController {
         }
         return AStar.calcular(grafo, origenId, destinoId, casetasOff, viasOff);
     }
-
-    */
 }
