@@ -16,11 +16,20 @@ import {
     Polyline,
     Popup,
     TileLayer,
+    useMap,
     useMapEvents,
 } from 'react-leaflet';
+import { useEffect } from 'react';
 import mapaRaw from '../../../../backend/src/main/resources/cu_mapa.geojson?raw';
 import { useRutaStore, type Coordenadas } from '../store/useRutaStore';
 import type { MapLayer } from '../types/route';
+
+// Arreglo de los íconos rotos ("Mark") de los marcadores de origen/destino.
+// Leaflet le antepone a cada ícono una carpeta que "adivina" leyendo su CSS
+// (imagePath + iconUrl). Como Vite ya nos da la URL completa de la imagen,
+// la ruta quedaba duplicada y la imagen no cargaba. Al borrar _getIconUrl,
+// Leaflet usa directamente las URLs de mergeOptions.
+delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
 
 L.Icon.Default.mergeOptions({
     iconRetinaUrl: markerIcon2x,
@@ -77,6 +86,34 @@ function SelectorPuntos({
             }
         },
     });
+    return null;
+}
+
+// Espacio (en píxeles) que tapan las tarjetas flotantes encima del mapa, para
+// que el zoom automático no deje la ruta escondida detrás de ellas.
+// [izquierda, arriba] y [derecha, abajo]
+const MARGEN_ESCRITORIO = { topLeft: [480, 40], bottomRight: [80, 40] } as const;
+const MARGEN_CELULAR = { topLeft: [20, 190], bottomRight: [70, 270] } as const;
+const ANCHO_ESCRITORIO_PX = 768; // mismo corte que el prefijo "md:" de Tailwind
+
+// Subcomponente que mueve la cámara para que la ruta completa quede a la vista.
+// Debe estar DENTRO de <MapContainer> para poder usar useMap().
+function AjustarVistaARuta({ ruta }: { ruta: Coordenadas[] }) {
+    const map = useMap();
+
+    useEffect(() => {
+        // Se ejecuta solo cuando llega una ruta nueva (cambia la referencia del arreglo).
+        if (ruta.length < 2) return;
+        const margen =
+            window.innerWidth >= ANCHO_ESCRITORIO_PX ? MARGEN_ESCRITORIO : MARGEN_CELULAR;
+        // latLngBounds calcula el rectángulo mínimo que contiene todos los puntos.
+        map.fitBounds(L.latLngBounds(ruta), {
+            paddingTopLeft: [...margen.topLeft],
+            paddingBottomRight: [...margen.bottomRight],
+            maxZoom: 18, // evita acercarse demasiado en rutas muy cortas
+        });
+    }, [map, ruta]);
+
     return null;
 }
 
@@ -226,6 +263,9 @@ export default function LeafletMap({
                         pathOptions={{ color: '#f59e0b', weight: 6 }}
                     />
                 )}
+
+                {/* Zoom automático para mostrar la ruta completa */}
+                <AjustarVistaARuta ruta={rutaCalculada} />
             </MapContainer>
         </div>
     );
