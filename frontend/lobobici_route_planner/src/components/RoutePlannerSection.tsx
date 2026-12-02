@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react'
 import {
   CircleExclamationPoint,
   Clock,
+  Info,
   Layers,
   LoaderCircle,
   RotateCcw,
@@ -13,11 +14,12 @@ import {
 } from 'lucide-react'
 // Las 20 casetas reales del GeoJSON (antes: lista provisional de data/casetas.ts,
 // cuyos ids no coincidían con los del backend).
-import { CASETAS_MAPA } from '../data/mapa'
+import { CASETAS_MAPA, CICLOVIAS_MAPA, PEATONALES_MAPA } from '../data/mapa'
 import { useBusquedaPoi, type PoiSugerencia } from '../hooks/useBusquedaPoi'
 import { useCalcularRuta } from '../hooks/useCalcularRuta'
 import { useRutaStore, type Coordenadas, type MetricasRuta } from '../store/useRutaStore'
 import type { MapLayer } from '../types/route'
+import { InfoModal } from './InfoModal'
 import MapaLeaflet from './LeafletMap'
 import { LayersModal } from './LayersModal'
 import { SettingsModal } from './SettingsModal'
@@ -52,6 +54,7 @@ export function RoutePlannerSection({
 }: RoutePlannerSectionProps) {
   const [capasAbierto, setCapasAbierto] = useState(false)
   const [configAbierto, setConfigAbierto] = useState(false)
+  const [infoAbierto, setInfoAbierto] = useState(false)
 
   // Petición al backend y su estado (cargando / error).
   const { calcular, limpiar, cargando, error, puedeCalcular } = useCalcularRuta()
@@ -60,6 +63,8 @@ export function RoutePlannerSection({
   // Algoritmo elegido (A* o Dijkstra); se envía al backend al calcular.
   const algoritmo = useRutaStore((s) => s.algoritmo)
   const setAlgoritmo = useRutaStore((s) => s.setAlgoritmo)
+  const vialidadesCerradas = useRutaStore((s) => s.vialidadesCerradas)
+  const toggleVialidad = useRutaStore((s) => s.toggleVialidad)
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100">
@@ -138,6 +143,12 @@ export function RoutePlannerSection({
         >
           <Settings className="h-6 w-6" />
         </CircleButton>
+        <CircleButton label="Limpiar" onClick={limpiar}>
+          <RotateCcw className="h-6 w-6" />
+        </CircleButton>
+        <CircleButton label="Información" onClick={() => setInfoAbierto(true)}>
+          <Info className="h-6 w-6" />
+        </CircleButton>
       </div>
 
       {capasAbierto && (
@@ -153,13 +164,19 @@ export function RoutePlannerSection({
       {configAbierto && (
         <SettingsModal
           casetas={CASETAS_MAPA}
+          ciclovias={CICLOVIAS_MAPA}
+          peatonales={PEATONALES_MAPA}
           casetasCerradas={casetasCerradas}
+          vialidadesCerradas={vialidadesCerradas}
           onToggleCaseta={onToggleCaseta}
+          onToggleVialidad={toggleVialidad}
           algoritmo={algoritmo}
           onCambiarAlgoritmo={setAlgoritmo}
           onClose={() => setConfigAbierto(false)}
         />
       )}
+
+      {infoAbierto && <InfoModal onClose={() => setInfoAbierto(false)} />}
     </div>
   )
 }

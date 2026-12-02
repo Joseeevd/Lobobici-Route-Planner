@@ -1,4 +1,4 @@
-import type { Caseta } from '../types/route'
+import type { Caseta, ElementoMapa } from '../types/route'
 // "?raw" le pide a Vite el archivo como texto plano. Es el MISMO GeoJSON que
 // carga el backend, así que los ids de las casetas siempre coinciden con los
 // que espera /api/calcular-ruta.
@@ -20,6 +20,21 @@ interface ColeccionMapa {
 // Se parsea una sola vez, cuando se importa el módulo, y no en cada render.
 const mapa = JSON.parse(mapaRaw) as ColeccionMapa
 
+function extraerPorTipo(tipo: 'caseta' | 'ciclovia' | 'peatonal'): ElementoMapa[] {
+  return mapa.features
+    .filter((f) => f.properties.tipo === tipo)
+    .map((f) => {
+      const { id, nombre } = f.properties
+      const nombreValido =
+        nombre !== undefined && nombre !== null && nombre !== '' && nombre !== 0
+          ? String(nombre)
+          : id
+      return { id, nombre: nombreValido }
+    })
+    // localeCompare con 'es' y numeric ordena bien acentos y sufijos numéricos (p1..p97, via_01..via_43)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
+}
+
 /**
  * Las 20 casetas Lobobici reales del mapa, ordenadas alfabéticamente.
  *
@@ -27,11 +42,8 @@ const mapa = JSON.parse(mapaRaw) as ColeccionMapa
  * ("computacion", "arquitectura"...) no existen en el GeoJSON. Por eso,
  * desactivar una caseta desde esa lista no cambiaba la ruta calculada.
  */
-export const CASETAS_MAPA: Caseta[] = mapa.features
-  .filter((f) => f.properties.tipo === 'caseta')
-  .map((f) => ({
-    id: f.properties.id, // ej. "caseta_STU": el mismo id que usa el backend
-    nombre: String(f.properties.nombre ?? f.properties.id),
-  }))
-  // localeCompare con 'es' ordena bien los acentos ("Cultura Física" después de "CAALE")
-  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+export const CASETAS_MAPA: Caseta[] = extraerPorTipo('caseta')
+
+export const CICLOVIAS_MAPA: ElementoMapa[] = extraerPorTipo('ciclovia')
+
+export const PEATONALES_MAPA: ElementoMapa[] = extraerPorTipo('peatonal')

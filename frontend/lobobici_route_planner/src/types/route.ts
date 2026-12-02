@@ -11,7 +11,9 @@ export interface RouteStats {
   estimatedTime: string
 }
 
-export interface Caseta {
+export interface ElementoMapa {
   id: string
   nombre: string
 }
+
+export type Caseta = ElementoMapa

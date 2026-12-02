@@ -19,10 +19,11 @@ import {
     useMap,
     useMapEvents,
 } from 'react-leaflet';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import mapaRaw from '../../../../backend/src/main/resources/cu_mapa.geojson?raw';
 import { useRutaStore, type Coordenadas } from '../store/useRutaStore';
 import type { MapLayer } from '../types/route';
+import { obtenerIconoCaseta, obtenerIconoPoi } from './mapIcons';
 
 // Arreglo de los íconos rotos ("Mark") de los marcadores de origen/destino.
 // Leaflet le antepone a cada ícono una carpeta que "adivina" leyendo su CSS
@@ -56,6 +57,11 @@ interface SelectorPuntosProps {
     setOrigen: (coords: Coordenadas | null) => void;
     destino: Coordenadas | null;
     setDestino: (coords: Coordenadas | null) => void;
+}
+
+interface PopupFeatureState {
+    feature: MapFeatureProperties;
+    latlng: LatLngTuple;
 }
 
 // Coordenadas centrales de Ciudad Universitaria BUAP [lat, lng]
@@ -130,18 +136,22 @@ export default function LeafletMap({
     const storeVialidadesCerradas = useRutaStore((state) => state.vialidadesCerradas);
     const setOrigen = useRutaStore((state) => state.setOrigen);
     const setDestino = useRutaStore((state) => state.setDestino);
+    const toggleCaseta = useRutaStore((state) => state.toggleCaseta);
+    const toggleVialidad = useRutaStore((state) => state.toggleVialidad);
+    const [popupSeleccionado, setPopupSeleccionado] = useState<PopupFeatureState | null>(null);
 
     const casetasActivasCerradas = casetasCerradas ?? storeCasetasCerradas;
     const vialidadesActivasCerradas = vialidadesCerradas ?? storeVialidadesCerradas;
 
-    const filtrarCapa = (
-        feature: Feature<Geometry, MapFeatureProperties>,
-    ): boolean => {
+    const esTipoVisible = (tipo?: string): boolean => {
         if (activeLayer === 'ninguna') return false;
         if (activeLayer === 'ambas') return true;
-        const tipo = feature.properties?.tipo;
         return tipo === activeLayer || tipo === 'caseta' || tipo === 'poi';
     };
+
+    const filtrarCapa = (
+        feature: Feature<Geometry, MapFeatureProperties>,
+    ): boolean => esTipoVisible(feature.properties?.tipo);
 
     // Estilo dinámico según el tipo de línea (ciclovía vs peatonal) y si está cerrada
     const estiloVialidad = (
@@ -171,45 +181,59 @@ export default function LeafletMap({
 
         if (tipo === 'caseta') {
             const cerrada = casetasActivasCerradas.includes(id);
-            return L.circleMarker(latlng, {
-                radius: 7,
-                fillColor: cerrada ? '#dc2626' : '#ff8800',
-                color: '#ffffff',
-                weight: 2,
-                opacity: 1,
-                fillOpacity: 0.9,
+            return L.marker(latlng, {
+                icon: obtenerIconoCaseta(cerrada),
             });
         }
 
-        return L.circleMarker(latlng, {
-            radius: 5,
-            fillColor: '#122e48',
-            color: '#ffffff',
-            weight: 1.5,
-            opacity: 1,
-            fillOpacity: 0.85,
+        return L.marker(latlng, {
+            icon: obtenerIconoPoi(id),
         });
     };
 
-    // Configurar popups y estado al renderizar cada elemento del GeoJSON
+    // Abrir un popup controlado para evitar que se cierre al remount del GeoJSON tras alternar el estado
     const onEachFeature = (
         feature: Feature<Geometry, MapFeatureProperties>,
         layer: Layer,
     ): void => {
         if (!feature.properties) return;
+        const properties = feature.properties;
 
-        const { id, nombre, tipo } = feature.properties;
-        const titulo =
-            nombre !== undefined && nombre !== '' && nombre !== 0
-                ? String(nombre)
-                : id;
-        const cerrada =
-            casetasActivasCerradas.includes(id) ||
-            vialidadesActivasCerradas.includes(id);
+        layer.on('click', (e: LeafletMouseEvent) => {
+            L.DomEvent.stopPropagation(e);
+            const latlng: LatLngTuple =
+                layer instanceof L.CircleMarker || layer instanceof L.Marker
+                    ? [layer.getLatLng().lat, layer.getLatLng().lng]
+                    : [e.latlng.lat, e.latlng.lng];
+            setPopupSeleccionado({ feature: properties, latlng });
+        });
+    };
 
-        layer.bindPopup(
-            `<strong>${titulo}</strong><br/>Tipo: ${tipo}<br/>Estado: ${cerrada ? 'Cerrada' : 'Disponible'}`,
-        );
+    const popupVisible = popupSeleccionado !== null && esTipoVisible(popupSeleccionado.feature.tipo);
+    const popupProps = popupSeleccionado?.feature;
+    const popupTitulo = popupProps
+        ? popupProps.nombre !== undefined && popupProps.nombre !== '' && popupProps.nombre !== 0
+            ? String(popupProps.nombre)
+            : popupProps.id
+        : '';
+    const popupEsCaseta = popupProps?.tipo === 'caseta';
+    const popupEsVialidad = popupProps?.tipo === 'ciclovia' || popupProps?.tipo === 'peatonal';
+    const popupEsAlternable = popupEsCaseta || popupEsVialidad;
+    const popupCerrada = popupProps
+        ? popupEsCaseta
+            ? casetasActivasCerradas.includes(popupProps.id)
+            : popupEsVialidad
+              ? vialidadesActivasCerradas.includes(popupProps.id)
+              : false
+        : false;
+
+    const manejarTogglePopup = (): void => {
+        if (!popupProps) return;
+        if (popupEsCaseta) {
+            toggleCaseta(popupProps.id);
+        } else if (popupEsVialidad) {
+            toggleVialidad(popupProps.id);
+        }
     };
 
     return (
@@ -235,6 +259,43 @@ export default function LeafletMap({
                     pointToLayer={pointToLayer}
                     onEachFeature={onEachFeature}
                 />
+
+                {popupVisible && popupSeleccionado && (
+                    <Popup
+                        key={`${popupSeleccionado.feature.id}-${popupSeleccionado.latlng[0]}-${popupSeleccionado.latlng[1]}`}
+                        position={popupSeleccionado.latlng}
+                        eventHandlers={{
+                            remove: () => {
+                                setPopupSeleccionado((actual) =>
+                                    actual === popupSeleccionado ? null : actual,
+                                );
+                            },
+                        }}
+                    >
+                        <div className="min-w-[160px] text-xs leading-relaxed text-slate-800">
+                            <strong className="block text-sm font-semibold text-slate-900">
+                                {popupTitulo}
+                            </strong>
+                            <div>Tipo: {popupSeleccionado.feature.tipo}</div>
+                            <div>Estado: {popupCerrada ? 'Cerrada' : 'Disponible'}</div>
+                            {popupEsAlternable && (
+                                <label className="mt-2 flex cursor-pointer items-center gap-2 border-t border-slate-200 pt-1.5 select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={!popupCerrada}
+                                        onChange={manejarTogglePopup}
+                                        className={`h-4 w-4 cursor-pointer ${
+                                            popupEsCaseta ? 'accent-blue-600' : 'accent-emerald-600'
+                                        }`}
+                                    />
+                                    <span className="font-medium text-slate-700">
+                                        Disponible
+                                    </span>
+                                </label>
+                            )}
+                        </div>
+                    </Popup>
+                )}
 
                 {/* Captura de clics del usuario */}
                 <SelectorPuntos
