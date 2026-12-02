@@ -140,6 +140,9 @@ export function RoutePlannerSection({
         >
           <Settings className="h-6 w-6" />
         </CircleButton>
+        <CircleButton label="Limpiar" onClick={limpiar}>
+          <RotateCcw className="h-6 w-6" />
+        </CircleButton>
       </div>
 
       {capasAbierto && (
