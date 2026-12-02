@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 // Las 20 casetas reales del GeoJSON (antes: lista provisional de data/casetas.ts,
 // cuyos ids no coincidían con los del backend).
-import { CASETAS_MAPA } from '../data/mapa'
+import { CASETAS_MAPA, CICLOVIAS_MAPA, PEATONALES_MAPA } from '../data/mapa'
 import { useBusquedaPoi, type PoiSugerencia } from '../hooks/useBusquedaPoi'
 import { useCalcularRuta } from '../hooks/useCalcularRuta'
 import { useRutaStore, type Coordenadas, type MetricasRuta } from '../store/useRutaStore'
@@ -60,6 +60,8 @@ export function RoutePlannerSection({
   // Algoritmo elegido (A* o Dijkstra); se envía al backend al calcular.
   const algoritmo = useRutaStore((s) => s.algoritmo)
   const setAlgoritmo = useRutaStore((s) => s.setAlgoritmo)
+  const vialidadesCerradas = useRutaStore((s) => s.vialidadesCerradas)
+  const toggleVialidad = useRutaStore((s) => s.toggleVialidad)
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-100">
@@ -153,8 +155,12 @@ export function RoutePlannerSection({
       {configAbierto && (
         <SettingsModal
           casetas={CASETAS_MAPA}
+          ciclovias={CICLOVIAS_MAPA}
+          peatonales={PEATONALES_MAPA}
           casetasCerradas={casetasCerradas}
+          vialidadesCerradas={vialidadesCerradas}
           onToggleCaseta={onToggleCaseta}
+          onToggleVialidad={toggleVialidad}
           algoritmo={algoritmo}
           onCambiarAlgoritmo={setAlgoritmo}
           onClose={() => setConfigAbierto(false)}
