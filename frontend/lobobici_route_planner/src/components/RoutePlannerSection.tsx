@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react'
 import {
   CircleExclamationPoint,
   Clock,
+  Info,
   Layers,
   LoaderCircle,
   RotateCcw,
@@ -18,6 +19,7 @@ import { useBusquedaPoi, type PoiSugerencia } from '../hooks/useBusquedaPoi'
 import { useCalcularRuta } from '../hooks/useCalcularRuta'
 import { useRutaStore, type Coordenadas, type MetricasRuta } from '../store/useRutaStore'
 import type { MapLayer } from '../types/route'
+import { InfoModal } from './InfoModal'
 import MapaLeaflet from './LeafletMap'
 import { LayersModal } from './LayersModal'
 import { SettingsModal } from './SettingsModal'
@@ -52,6 +54,7 @@ export function RoutePlannerSection({
 }: RoutePlannerSectionProps) {
   const [capasAbierto, setCapasAbierto] = useState(false)
   const [configAbierto, setConfigAbierto] = useState(false)
+  const [infoAbierto, setInfoAbierto] = useState(false)
 
   // Petición al backend y su estado (cargando / error).
   const { calcular, limpiar, cargando, error, puedeCalcular } = useCalcularRuta()
@@ -143,6 +146,9 @@ export function RoutePlannerSection({
         <CircleButton label="Limpiar" onClick={limpiar}>
           <RotateCcw className="h-6 w-6" />
         </CircleButton>
+        <CircleButton label="Información" onClick={() => setInfoAbierto(true)}>
+          <Info className="h-6 w-6" />
+        </CircleButton>
       </div>
 
       {capasAbierto && (
@@ -169,6 +175,8 @@ export function RoutePlannerSection({
           onClose={() => setConfigAbierto(false)}
         />
       )}
+
+      {infoAbierto && <InfoModal onClose={() => setInfoAbierto(false)} />}
     </div>
   )
 }
