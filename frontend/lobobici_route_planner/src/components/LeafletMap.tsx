@@ -23,6 +23,7 @@ import { useEffect, useState } from 'react';
 import mapaRaw from '../../../../backend/src/main/resources/cu_mapa.geojson?raw';
 import { useRutaStore, type Coordenadas } from '../store/useRutaStore';
 import type { MapLayer } from '../types/route';
+import { obtenerIconoCaseta, obtenerIconoPoi } from './mapIcons';
 
 // Arreglo de los íconos rotos ("Mark") de los marcadores de origen/destino.
 // Leaflet le antepone a cada ícono una carpeta que "adivina" leyendo su CSS
@@ -180,23 +181,13 @@ export default function LeafletMap({
 
         if (tipo === 'caseta') {
             const cerrada = casetasActivasCerradas.includes(id);
-            return L.circleMarker(latlng, {
-                radius: 7,
-                fillColor: cerrada ? '#dc2626' : '#ff8800',
-                color: '#ffffff',
-                weight: 2,
-                opacity: 1,
-                fillOpacity: 0.9,
+            return L.marker(latlng, {
+                icon: obtenerIconoCaseta(cerrada),
             });
         }
 
-        return L.circleMarker(latlng, {
-            radius: 5,
-            fillColor: '#122e48',
-            color: '#ffffff',
-            weight: 1.5,
-            opacity: 1,
-            fillOpacity: 0.85,
+        return L.marker(latlng, {
+            icon: obtenerIconoPoi(id),
         });
     };
 
@@ -211,7 +202,7 @@ export default function LeafletMap({
         layer.on('click', (e: LeafletMouseEvent) => {
             L.DomEvent.stopPropagation(e);
             const latlng: LatLngTuple =
-                layer instanceof L.CircleMarker
+                layer instanceof L.CircleMarker || layer instanceof L.Marker
                     ? [layer.getLatLng().lat, layer.getLatLng().lng]
                     : [e.latlng.lat, e.latlng.lng];
             setPopupSeleccionado({ feature: properties, latlng });

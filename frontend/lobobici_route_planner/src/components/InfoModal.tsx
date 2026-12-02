@@ -1,9 +1,11 @@
 import {
   ArrowLeft,
+  Bike,
   BookOpen,
   ChevronRight,
   ExternalLink,
   GraduationCap,
+  Landmark,
   MapPin,
   Users,
 } from 'lucide-react'
@@ -27,21 +29,28 @@ const SIMBOLOGIA_PUNTOS: SimboloMapa[] = [
     etiqueta: 'Caseta Lobobici disponible',
     descripcion: 'Estación activa para tomar o devolver bicicleta.',
     muestra: (
-      <span className="inline-block h-4 w-4 rounded-full border-2 border-white bg-[#ff8800] ring-1 ring-black/15" />
+      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#ff8800] text-white shadow-sm ring-1 ring-black/15">
+        <Bike className="h-3.5 w-3.5" />
+      </span>
     ),
   },
   {
     etiqueta: 'Caseta Lobobici cerrada',
     descripcion: 'Estación inactiva; se excluye al calcular rutas.',
     muestra: (
-      <span className="inline-block h-4 w-4 rounded-full border-2 border-white bg-[#dc2626] ring-1 ring-black/15" />
+      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#dc2626] text-white shadow-sm ring-1 ring-black/15">
+        <Bike className="h-3.5 w-3.5" />
+      </span>
     ),
   },
   {
     etiqueta: 'Punto de interés (POI)',
-    descripcion: 'Facultades, edificios y puntos de referencia en CU (siempre activos).',
+    descripcion:
+      'Facultades, edificios y lugares de referencia en CU con ícono representativo (siempre activos).',
     muestra: (
-      <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-white bg-[#122e48] ring-1 ring-black/15" />
+      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#122e48] text-white shadow-sm ring-1 ring-black/15">
+        <Landmark className="h-3 w-3" />
+      </span>
     ),
   },
   {
