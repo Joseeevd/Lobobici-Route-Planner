@@ -19,7 +19,7 @@ import {
     useMap,
     useMapEvents,
 } from 'react-leaflet';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import mapaRaw from '../../../../backend/src/main/resources/cu_mapa.geojson?raw';
 import { useRutaStore, type Coordenadas } from '../store/useRutaStore';
 import type { MapLayer } from '../types/route';
@@ -70,6 +70,53 @@ const CENTRO_CU: LatLngTuple = [19.0052, -98.2041];
 const DEFAULT_GEOJSON_DATA = JSON.parse(
     mapaRaw,
 ) as FeatureCollection<Geometry, MapFeatureProperties>;
+
+// Colores de la ruta trazada según el modo de transporte (ver simbología en InfoModal).
+const COLOR_RUTA_PIE = '#f59e0b'; // naranja: tramo caminando
+const COLOR_RUTA_BICI = '#7c3aed'; // violeta: tramo en bicicleta
+
+type ModoTramo = 'pie' | 'bici';
+
+interface TramoRuta {
+    modo: ModoTramo;
+    puntos: Coordenadas[];
+}
+
+// Clave de texto para comparar coordenadas [lat, lng] dentro de un Set.
+const claveCoord = (lat: number, lng: number): string => `${lat.toFixed(7)},${lng.toFixed(7)}`;
+
+// Vértices de todas las ciclovías. En el backend (Grafo.java) cada nodo de la ruta
+// toma las coordenadas exactas de un vértice del GeoJSON, y los nodos de ciclovía
+// y los peatonales viven en capas separadas que solo se unen en las casetas.
+// Por eso, si un punto de la ruta coincide con un vértice de ciclovía, ese punto
+// se recorre en bicicleta.
+const VERTICES_CICLOVIA = new Set<string>(
+    DEFAULT_GEOJSON_DATA.features.flatMap((f) =>
+        f.properties?.tipo === 'ciclovia' && f.geometry.type === 'LineString'
+            ? f.geometry.coordinates.map(([lng, lat]) => claveCoord(lat, lng))
+            : [],
+    ),
+);
+
+// Divide la ruta en tramos consecutivos a pie / en bicicleta.
+// Un segmento es en bici solo si sus dos extremos son vértices de ciclovía;
+// el enlace caseta (peatonal -> ciclovía) se considera a pie.
+function dividirEnTramos(ruta: Coordenadas[]): TramoRuta[] {
+    const tramos: TramoRuta[] = [];
+    const esBici = ruta.map(([lat, lng]) => VERTICES_CICLOVIA.has(claveCoord(lat, lng)));
+
+    for (let i = 0; i < ruta.length - 1; i++) {
+        const modo: ModoTramo = esBici[i] && esBici[i + 1] ? 'bici' : 'pie';
+        const ultimo = tramos[tramos.length - 1];
+        if (ultimo && ultimo.modo === modo) {
+            ultimo.puntos.push(ruta[i + 1]);
+        } else {
+            // El tramo nuevo empieza donde terminó el anterior, para que no queden huecos.
+            tramos.push({ modo, puntos: [ruta[i], ruta[i + 1]] });
+        }
+    }
+    return tramos;
+}
 
 // Subcomponente para capturar clics en el mapa (Origen / Destino)
 function SelectorPuntos({
@@ -139,6 +186,8 @@ export default function LeafletMap({
     const toggleCaseta = useRutaStore((state) => state.toggleCaseta);
     const toggleVialidad = useRutaStore((state) => state.toggleVialidad);
     const [popupSeleccionado, setPopupSeleccionado] = useState<PopupFeatureState | null>(null);
+    // Se recalcula solo cuando llega una ruta nueva.
+    const tramosRuta = useMemo(() => dividirEnTramos(rutaCalculada), [rutaCalculada]);
 
     const casetasActivasCerradas = casetasCerradas ?? storeCasetasCerradas;
     const vialidadesActivasCerradas = vialidadesCerradas ?? storeVialidadesCerradas;
@@ -318,12 +367,17 @@ export default function LeafletMap({
                 )}
 
                 {/* Dibujo de la ruta óptima devuelta por Dijkstra / A* */}
-                {rutaCalculada.length > 0 && (
+                {/* Cada tramo se pinta con el color de su modo: naranja a pie, violeta en bici */}
+                {tramosRuta.map((tramo, i) => (
                     <Polyline
-                        positions={rutaCalculada}
-                        pathOptions={{ color: '#f59e0b', weight: 6 }}
+                        key={`${i}-${tramo.modo}`}
+                        positions={tramo.puntos}
+                        pathOptions={{
+                            color: tramo.modo === 'bici' ? COLOR_RUTA_BICI : COLOR_RUTA_PIE,
+                            weight: 6,
+                        }}
                     />
-                )}
+                ))}
 
                 {/* Zoom automático para mostrar la ruta completa */}
                 <AjustarVistaARuta ruta={rutaCalculada} />

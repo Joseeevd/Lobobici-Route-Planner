@@ -79,9 +79,16 @@ const SIMBOLOGIA_LINEAS: SimboloMapa[] = [
     ),
   },
   {
-    etiqueta: 'Ruta óptima',
-    descripcion: 'Recorrido calculado mediante A* o Dijkstra.',
+    etiqueta: 'Ruta óptima: tramo a pie',
+    descripcion:
+      'Parte del recorrido calculado (A* o Dijkstra) que se hace caminando, incluido el trayecto hacia o desde una caseta.',
     muestra: <span className="inline-block h-2 w-8 rounded-full bg-[#f59e0b]" />,
+  },
+  {
+    etiqueta: 'Ruta óptima: tramo en bicicleta',
+    descripcion:
+      'Parte del recorrido calculado que se hace en Lobobici sobre ciclovía, entre dos casetas.',
+    muestra: <span className="inline-block h-2 w-8 rounded-full bg-[#7c3aed]" />,
   },
 ]
 
