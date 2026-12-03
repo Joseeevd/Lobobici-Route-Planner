@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "cd frontend/lobobici_route_planner && npm install",
+  "buildCommand": "cd frontend/lobobici_route_planner && npm run build",
+  "outputDirectory": "frontend/lobobici_route_planner/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
